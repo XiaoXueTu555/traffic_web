@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>智慧交通信号灯监控平台</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            background: #050914;
+            color: #dce8ff;
+        }
+
+        #scene {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+
+        .top-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 66px;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(90deg, rgba(5, 10, 24, 0.25), rgba(20, 45, 85, 0.92), rgba(5, 10, 24, 0.25));
+            border-bottom: 1px solid rgba(92, 150, 255, 0.38);
+        }
+
+        .title {
+            font-size: 26px;
+            font-weight: 800;
+            color: #edf5ff;
+            text-shadow: 0 0 18px rgba(86, 155, 255, 0.95);
+        }
+
+        .time {
+            position: fixed;
+            top: 22px;
+            right: 34px;
+            z-index: 11;
+            font-size: 15px;
+            color: #a9c9ff;
+        }
+
+        .view-mode {
+            position: fixed;
+            right: 34px;
+            top: 690px;
+            z-index: 20;
+            display: flex;
+            gap: 8px;
+            padding: 8px;
+            background: rgba(6, 14, 30, 0.72);
+            border: 1px solid rgba(100, 160, 255, 0.3);
+        }
+
+        .view-mode button {
+            height: 34px;
+            padding: 0 14px;
+            border: 1px solid rgba(120, 180, 255, 0.35);
+            background: rgba(15, 34, 70, 0.7);
+            color: #cfe0ff;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .view-mode button.active {
+            color: #ffffff;
+            background: rgba(47, 128, 255, 0.68);
+            border-color: rgba(165, 205, 255, 0.9);
+            box-shadow: 0 0 16px rgba(80, 150, 255, 0.45);
+        }
+
+        .panel {
+            position: fixed;
+            z-index: 12;
+            width: 330px;
+            background: rgba(8, 18, 38, 0.84);
+            border: 1px solid rgba(80, 145, 245, 0.48);
+            box-shadow: 0 0 26px rgba(0, 80, 210, 0.25);
+        }
+
+        .left-top { left: 24px; top: 92px; }
+        .left-bottom { left: 24px; bottom: 28px; width: 390px; }
+        .right-top { right: 24px; top: 92px; }
+        .right-bottom { right: 24px; bottom: 28px; width: 390px; }
+
+        .panel-title {
+            height: 40px;
+            padding: 9px 14px;
+            font-size: 17px;
+            font-weight: 800;
+            color: #f0f6ff;
+            background: linear-gradient(90deg, rgba(38, 85, 158, 0.72), rgba(14, 30, 61, 0.35));
+            border-bottom: 1px solid rgba(80, 145, 245, 0.38);
+        }
+
+        .panel-body { padding: 16px; }
+
+        .phase-card {
+            padding: 16px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(92, 156, 255, 0.3);
+            background: rgba(18, 38, 76, 0.5);
+        }
+
+        .phase-name {
+            font-size: 30px;
+            font-weight: 900;
+            color: #9fd0ff;
+            text-shadow: 0 0 14px rgba(76, 154, 255, 0.9);
+        }
+
+        .phase-desc {
+            margin-top: 8px;
+            font-size: 15px;
+            color: #d7e7ff;
+        }
+
+        .countdown {
+            margin-top: 16px;
+            height: 12px;
+            background: rgba(115, 151, 204, 0.22);
+            overflow: hidden;
+        }
+
+        .countdown-bar {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #28f3a2, #ffd95a);
+            box-shadow: 0 0 16px rgba(56, 242, 170, 0.8);
+            transition: width 0.4s linear;
+        }
+
+        .metric {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 42px;
+            border-bottom: 1px solid rgba(120, 166, 255, 0.14);
+            font-size: 15px;
+            color: #aac3e9;
+        }
+
+        .metric:last-child { border-bottom: none; }
+
+        .metric strong {
+            font-size: 22px;
+            color: #9cffba;
+            text-shadow: 0 0 12px rgba(60, 255, 142, 0.55);
+        }
+
+        .mini-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .mini-box {
+            min-height: 82px;
+            padding: 12px;
+            background: rgba(15, 34, 70, 0.64);
+            border: 1px solid rgba(91, 149, 232, 0.28);
+        }
+
+        .mini-box span {
+            display: block;
+            color: #8da9d3;
+            font-size: 14px;
+        }
+
+        .mini-box b {
+            display: block;
+            margin-top: 10px;
+            font-size: 26px;
+            color: #eef6ff;
+        }
+
+        .log-row {
+            display: grid;
+            grid-template-columns: 86px 1fr 76px;
+            height: 30px;
+            align-items: center;
+            border-bottom: 1px solid rgba(120, 166, 255, 0.14);
+            font-size: 13px;
+            color: #bfd2f2;
+        }
+
+        .hint {
+            position: fixed;
+            left: 50%;
+            bottom: 26px;
+            transform: translateX(-50%);
+            z-index: 12;
+            padding: 9px 16px;
+            border: 1px solid rgba(100, 160, 255, 0.3);
+            background: rgba(6, 14, 30, 0.72);
+            color: rgba(218, 231, 255, 0.8);
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div class="top-bar">
+    <div class="title">智慧交通信号灯实时监控平台</div>
+</div>
+
+<div class="time" id="clock">--</div>
+
+<div class="view-mode">
+    <button id="fixedModeBtn" class="active">固定模式</button>
+    <button id="freeModeBtn">自由旋转</button>
+</div>
+
+<section class="panel left-top">
+    <div class="panel-title">路口运行状态</div>
+    <div class="panel-body">
+        <div class="phase-card">
+            <div class="phase-name" id="phaseName">--</div>
+            <div class="phase-desc" id="phaseDesc">等待设备影子数据</div>
+            <div class="countdown">
+                <div class="countdown-bar" id="countdownBar"></div>
+            </div>
+        </div>
+        <div class="metric"><span>当前周期 ID</span><strong id="cycleId">--</strong></div>
+        <div class="metric"><span>相位剩余时间</span><strong id="remaining">--</strong></div>
+        <div class="metric"><span>运行模式</span><strong id="runMode">--</strong></div>
+    </div>
+</section>
+
+<section class="panel left-bottom">
+    <div class="panel-title">实时事件</div>
+    <div class="panel-body" id="eventLog">
+        <div class="log-row"><span>--:--:--</span><span>等待连接</span><span>--</span></div>
+    </div>
+</section>
+
+<section class="panel right-top">
+    <div class="panel-title">方向信号</div>
+    <div class="panel-body">
+        <div class="mini-grid">
+            <div class="mini-box"><span>南北方向 NS</span><b id="nsState">--</b></div>
+            <div class="mini-box"><span>东西方向 EW</span><b id="ewState">--</b></div>
+            <div class="mini-box"><span>设备服务</span><b>Base</b></div>
+            <div class="mini-box"><span>连接状态</span><b id="connState">连接中</b></div>
+        </div>
+    </div>
+</section>
+
+<section class="panel right-bottom">
+    <div class="panel-title">设备影子属性</div>
+    <div class="panel-body">
+        <div class="metric"><span>current_phase</span><strong id="rawPhase">--</strong></div>
+        <div class="metric"><span>phase_remaining</span><strong id="rawRemaining">--</strong></div>
+        <div class="metric"><span>run_mode</span><strong id="rawMode">--</strong></div>
+    </div>
+</section>
+
+<div class="hint" id="hint">3D 场景已启动，等待 IoTDA 影子数据</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+
+<script>
+    function $(id) {
+        return document.getElementById(id);
+    }
+
+    function updateClock() {
+        $("clock").textContent = new Date().toLocaleString("zh-CN", {hour12: false});
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    if (!window.THREE) {
+        $("hint").textContent = "Three.js 加载失败，3D 场景无法显示。请检查网络。";
+    } else {
+        const canvas = $("scene");
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050914);
+        scene.fog = new THREE.Fog(0x050914, 55, 150);
+
+        const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 300);
+        camera.position.set(36, 30, 42);
+        camera.lookAt(0, 0, 0);
+
+        const cameraTarget = new THREE.Vector3(0, 0, 0);
+        const fixedCameraBase = new THREE.Vector3(36, 30, 42);
+
+        let viewMode = "fixed";
+        let orbitRadius = 58;
+        let orbitTheta = Math.atan2(camera.position.x, camera.position.z);
+        let orbitPhi = Math.acos(camera.position.y / orbitRadius);
+        let isDraggingScene = false;
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+
+        function updateOrbitFromCamera() {
+            const dx = camera.position.x - cameraTarget.x;
+            const dy = camera.position.y - cameraTarget.y;
+            const dz = camera.position.z - cameraTarget.z;
+
+            orbitRadius = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            orbitTheta = Math.atan2(dx, dz);
+            orbitPhi = Math.acos(dy / orbitRadius);
+        }
+
+        function updateOrbitCamera() {
+            orbitPhi = Math.max(0.25, Math.min(1.35, orbitPhi));
+            orbitRadius = Math.max(24, Math.min(95, orbitRadius));
+
+            camera.position.x = cameraTarget.x + orbitRadius * Math.sin(orbitPhi) * Math.sin(orbitTheta);
+            camera.position.y = cameraTarget.y + orbitRadius * Math.cos(orbitPhi);
+            camera.position.z = cameraTarget.z + orbitRadius * Math.sin(orbitPhi) * Math.cos(orbitTheta);
+            camera.lookAt(cameraTarget);
+        }
+
+        function setViewMode(mode) {
+            viewMode = mode;
+            isDraggingScene = false;
+
+            $("fixedModeBtn").classList.toggle("active", mode === "fixed");
+            $("freeModeBtn").classList.toggle("active", mode === "free");
+
+            if (mode === "fixed") {
+                $("hint").textContent = "固定模式：保持大屏默认视角";
+                camera.position.copy(fixedCameraBase);
+                camera.lookAt(cameraTarget);
+            } else {
+                $("hint").textContent = "自由旋转模式：拖动场景旋转，滚轮缩放";
+                updateOrbitFromCamera();
+                updateOrbitCamera();
+            }
+        }
+
+        $("fixedModeBtn").addEventListener("click", () => setViewMode("fixed"));
+        $("freeModeBtn").addEventListener("click", () => setViewMode("free"));
+
+        canvas.addEventListener("mousedown", (event) => {
+            if (viewMode !== "free") return;
+            isDraggingScene = true;
+            lastMouseX = event.clientX;
+            lastMouseY = event.clientY;
+        });
+
+        window.addEventListener("mousemove", (event) => {
+            if (!isDraggingScene || viewMode !== "free") return;
+
+            const deltaX = event.clientX - lastMouseX;
+            const deltaY = event.clientY - lastMouseY;
+
+            orbitTheta -= deltaX * 0.006;
+            orbitPhi -= deltaY * 0.006;
+
+            lastMouseX = event.clientX;
+            lastMouseY = event.clientY;
+
+            updateOrbitCamera();
+        });
+
+        window.addEventListener("mouseup", () => {
+            isDraggingScene = false;
+        });
+
+        canvas.addEventListener("wheel", (event) => {
+            if (viewMode !== "free") return;
+
+            event.preventDefault();
+            orbitRadius += event.deltaY * 0.035;
+            updateOrbitCamera();
+        }, {passive: false});
+
+        const renderer = new THREE.WebGLRenderer({canvas: canvas, antialias: true});
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+
+        scene.add(new THREE.AmbientLight(0x8aa7d6, 0.62));
+
+        const mainLight = new THREE.DirectionalLight(0xe8f2ff, 1.1);
+        mainLight.position.set(28, 50, 24);
+        mainLight.castShadow = true;
+        scene.add(mainLight);
+
+        const centerLight = new THREE.PointLight(0x2f80ff, 2.4, 130);
+        centerLight.position.set(0, 20, 0);
+        scene.add(centerLight);
+
+        const mat = {
+            ground: new THREE.MeshStandardMaterial({color: 0x071d24, roughness: 1}),
+            road: new THREE.MeshStandardMaterial({color: 0x252b33, roughness: 0.86}),
+            line: new THREE.MeshBasicMaterial({color: 0xd9e8ff}),
+            cross: new THREE.MeshBasicMaterial({color: 0xf2f6ff}),
+            pole: new THREE.MeshStandardMaterial({color: 0x9eb3c9, metalness: 0.6, roughness: 0.28}),
+            housing: new THREE.MeshStandardMaterial({color: 0x101720, roughness: 0.65}),
+            building: new THREE.MeshStandardMaterial({color: 0x111a2a, roughness: 0.72}),
+            glass: new THREE.MeshStandardMaterial({color: 0x1b355c, emissive: 0x071d36, roughness: 0.45}),
+            off: new THREE.MeshStandardMaterial({color: 0x171717, emissive: 0x000000}),
+            red: new THREE.MeshStandardMaterial({color: 0xff1e2d, emissive: 0xff0000, emissiveIntensity: 2.0}),
+            yellow: new THREE.MeshStandardMaterial({color: 0xffd84d, emissive: 0xffb000, emissiveIntensity: 1.8}),
+            green: new THREE.MeshStandardMaterial({color: 0x23ff83, emissive: 0x00ff66, emissiveIntensity: 2.0})
+        };
+
+        function box(w, h, d, material, x, y, z) {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+            return mesh;
+        }
+
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), mat.ground);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        const grid = new THREE.GridHelper(180, 60, 0x0f7c78, 0x0b383f);
+        grid.position.y = 0.01;
+        scene.add(grid);
+
+        box(96, 0.08, 18, mat.road, 0, 0.04, 0);
+        box(18, 0.09, 96, mat.road, 0, 0.05, 0);
+
+        for (let x = -42; x <= 42; x += 8) {
+            box(4, 0.03, 0.18, mat.line, x, 0.13, -4.5);
+            box(4, 0.03, 0.18, mat.line, x, 0.13, 4.5);
+        }
+
+        for (let z = -42; z <= 42; z += 8) {
+            box(0.18, 0.03, 4, mat.line, -4.5, 0.13, z);
+            box(0.18, 0.03, 4, mat.line, 4.5, 0.13, z);
+        }
+
+        for (let i = -7.5; i <= 7.5; i += 2.2) {
+            box(0.8, 0.035, 7, mat.cross, i, 0.16, 12.5);
+            box(0.8, 0.035, 7, mat.cross, i, 0.16, -12.5);
+            box(7, 0.035, 0.8, mat.cross, 12.5, 0.16, i);
+            box(7, 0.035, 0.8, mat.cross, -12.5, 0.16, i);
+        }
+
+        function roadMark(text, x, z, rotateZ) {
+            const c = document.createElement("canvas");
+            c.width = 512;
+            c.height = 256;
+            const ctx = c.getContext("2d");
+
+            ctx.clearRect(0, 0, c.width, c.height);
+            ctx.font = "bold 120px Microsoft YaHei, Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.lineWidth = 14;
+            ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
+            ctx.strokeText(text, 256, 128);
+            ctx.shadowColor = "rgba(255, 214, 80, 0.95)";
+            ctx.shadowBlur = 18;
+            ctx.fillStyle = "rgba(255, 214, 80, 0.92)";
+            ctx.fillText(text, 256, 128);
+
+            const texture = new THREE.CanvasTexture(c);
+            texture.needsUpdate = true;
+
+            const material = new THREE.MeshBasicMaterial({
+                map: texture,
+                transparent: true,
+                depthWrite: false,
+                side: THREE.DoubleSide
+            });
+
+            const mesh = new THREE.Mesh(new THREE.PlaneGeometry(11, 5.5), material);
+            mesh.position.set(x, 0.22, z);
+            mesh.rotation.x = -Math.PI / 2;
+            mesh.rotation.z = rotateZ;
+            scene.add(mesh);
+            return mesh;
+        }
+
+        roadMark("北 N", -31, 0, -Math.PI / 2);
+        roadMark("南 S", 31, 0, Math.PI / 2);
+        roadMark("东 E", 0, -29, 0);
+        roadMark("西 W", 0, 29, Math.PI);
+
+        function building(x, z, w, d, h) {
+            box(w, h, d, mat.building, x, h / 2, z);
+            box(w * 0.86, 0.1, d * 0.86, mat.glass, x, h + 0.08, z);
+        }
+
+        building(-32, -30, 16, 12, 14);
+        building(32, -30, 14, 16, 20);
+        building(-34, 30, 20, 12, 17);
+        building(34, 28, 16, 18, 12);
+        building(-54, 4, 12, 22, 15);
+        building(54, -5, 12, 22, 18);
+
+        const signals = {ns: [], ew: []};
+
+        function signalText(text) {
+            const c = document.createElement("canvas");
+            c.width = 256;
+            c.height = 96;
+            const ctx = c.getContext("2d");
+
+            ctx.fillStyle = "rgba(5, 12, 28, 0.86)";
+            ctx.strokeStyle = "rgba(150, 200, 255, 0.95)";
+            ctx.lineWidth = 4;
+            ctx.fillRect(8, 16, 240, 64);
+            ctx.strokeRect(8, 16, 240, 64);
+
+            ctx.font = "bold 34px Microsoft YaHei, Arial";
+            ctx.fillStyle = "#eaf4ff";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(text, 128, 48);
+
+            const texture = new THREE.CanvasTexture(c);
+            const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: texture, transparent: true}));
+            sprite.scale.set(5.5, 2, 1);
+            return sprite;
+        }
+
+        function trafficLight(name, x, z, rotateY, labelText) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+            group.rotation.y = rotateY;
+            scene.add(group);
+
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 5.8, 24), mat.pole);
+            pole.position.y = 2.9;
+            group.add(pole);
+
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.22, 0.22), mat.pole);
+            arm.position.set(2.15, 5.65, 0);
+            group.add(arm);
+
+            const housing = new THREE.Mesh(new THREE.BoxGeometry(1.35, 3.2, 0.7), mat.housing);
+            housing.position.set(4.35, 4.55, 0);
+            group.add(housing);
+
+            const hoodMat = new THREE.MeshStandardMaterial({color: 0x05080d, roughness: 0.75});
+
+            function addBulb(y) {
+                const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 32), mat.off);
+                bulb.position.set(4.35, y, -0.42);
+                group.add(bulb);
+
+                const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.22, 32, 1, true), hoodMat);
+                hood.position.set(4.35, y, -0.48);
+                hood.rotation.x = Math.PI / 2;
+                group.add(hood);
+
+                return bulb;
+            }
+
+            const red = addBulb(5.35);
+            const yellow = addBulb(4.55);
+            const green = addBulb(3.75);
+
+            const redGlow = new THREE.PointLight(0xff0000, 0, 12);
+            const yellowGlow = new THREE.PointLight(0xffcc00, 0, 12);
+            const greenGlow = new THREE.PointLight(0x00ff66, 0, 12);
+
+            redGlow.position.copy(red.position);
+            yellowGlow.position.copy(yellow.position);
+            greenGlow.position.copy(green.position);
+
+            group.add(redGlow, yellowGlow, greenGlow);
+
+            const labelSprite = signalText(labelText);
+            labelSprite.position.set(4.35, 6.6, 0);
+            group.add(labelSprite);
+
+            signals[name].push({red, yellow, green, redGlow, yellowGlow, greenGlow});
+        }
+
+        trafficLight("ns", -13, -13, -Math.PI / 2, "NS");
+        trafficLight("ns", 13, 13, Math.PI / 2, "NS");
+        trafficLight("ew", -13, 13, 0, "EW");
+        trafficLight("ew", 13, -13, Math.PI, "EW");
+
+        function streetLight(x, z) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+            scene.add(group);
+
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 5.5, 14), mat.pole);
+            pole.position.y = 2.75;
+            group.add(pole);
+
+            const bulb = new THREE.Mesh(
+                new THREE.SphereGeometry(0.18, 16, 16),
+                new THREE.MeshBasicMaterial({color: 0xd7ecff})
+            );
+            bulb.position.set(0, 5.6, 0);
+            group.add(bulb);
+
+            const light = new THREE.PointLight(0xd7ecff, 0.9, 18);
+            light.position.set(0, 5.6, 0);
+            group.add(light);
+        }
+
+        [[-28, -12], [-12, -28], [28, 12], [12, 28], [-38, 12], [38, -12], [-12, 38], [12, -38]]
+            .forEach(p => streetLight(p[0], p[1]));
+
+        function car(x, z, color, dir) {
+            const group = new THREE.Group();
+            group.position.set(x, 0.28, z);
+            group.rotation.y = dir;
+            scene.add(group);
+
+            const bodyMat = new THREE.MeshStandardMaterial({color: color, roughness: 0.42, metalness: 0.2});
+            const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.45, 1.05), bodyMat);
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.4, 0.82), mat.glass);
+            cabin.position.set(-0.15, 0.42, 0);
+
+            group.add(body, cabin);
+            return group;
+        }
+
+        const cars = [
+            car(-30, -3, 0x2e8bff, 0),
+            car(24, 3, 0x78ffd6, Math.PI),
+            car(-3, 30, 0xffd85e, Math.PI / 2),
+            car(3, -26, 0xffffff, -Math.PI / 2)
+        ];
+
+        function setOneSignal(obj, color) {
+            obj.red.material = mat.off;
+            obj.yellow.material = mat.off;
+            obj.green.material = mat.off;
+            obj.redGlow.intensity = 0;
+            obj.yellowGlow.intensity = 0;
+            obj.greenGlow.intensity = 0;
+
+            if (color === "red") {
+                obj.red.material = mat.red;
+                obj.redGlow.intensity = 4.5;
+            } else if (color === "yellow") {
+                obj.yellow.material = mat.yellow;
+                obj.yellowGlow.intensity = 4.2;
+            } else if (color === "green") {
+                obj.green.material = mat.green;
+                obj.greenGlow.intensity = 4.5;
+            }
+        }
+
+        function setSignal(signalList, color) {
+            signalList.forEach(signal => setOneSignal(signal, color));
+        }
+
+        function colorText(color) {
+            if (color === "red") return "红灯";
+            if (color === "yellow") return "黄灯";
+            if (color === "green") return "绿灯";
+            return "--";
+        }
+
+        function applyPhase(phase) {
+            let ns = "red";
+            let ew = "red";
+            let desc = "等待设备影子数据";
+
+            if (phase === "NS_GREEN") {
+                ns = "green";
+                ew = "red";
+                desc = "南北方向放行，东西方向停止";
+            } else if (phase === "NS_YELLOW") {
+                ns = "yellow";
+                ew = "red";
+                desc = "南北方向黄灯过渡，东西方向停止";
+            } else if (phase === "EW_GREEN") {
+                ns = "red";
+                ew = "green";
+                desc = "东西方向放行，南北方向停止";
+            } else if (phase === "EW_YELLOW") {
+                ns = "red";
+                ew = "yellow";
+                desc = "东西方向黄灯过渡，南北方向停止";
+            } else if (phase === "ALL_RED") {
+                ns = "red";
+                ew = "red";
+                desc = "全红安全相位，两个方向均停止";
+            }
+
+            setSignal(signals.ns, ns);
+            setSignal(signals.ew, ew);
+
+            $("phaseName").textContent = phase || "--";
+            $("phaseDesc").textContent = desc;
+            $("nsState").textContent = colorText(ns);
+            $("ewState").textContent = colorText(ew);
+            $("rawPhase").textContent = phase || "--";
+        }
+
+        function addLog(phase, remaining) {
+            const row = document.createElement("div");
+            row.className = "log-row";
+            row.innerHTML = `<span>${new Date().toLocaleTimeString("zh-CN", {hour12: false})}</span><span>相位更新：${phase || "--"}</span><span>${remaining ?? "--"} 秒</span>`;
+
+            const log = $("eventLog");
+            log.prepend(row);
+
+            while (log.children.length > 6) {
+                log.removeChild(log.lastChild);
+            }
+        }
+
+        applyPhase(null);
+
+        function animateCars() {
+            cars[0].position.x += 0.05;
+            if (cars[0].position.x > 42) cars[0].position.x = -42;
+
+            cars[1].position.x -= 0.04;
+            if (cars[1].position.x < -42) cars[1].position.x = 42;
+
+            cars[2].position.z -= 0.045;
+            if (cars[2].position.z < -42) cars[2].position.z = 42;
+
+            cars[3].position.z += 0.04;
+            if (cars[3].position.z > 42) cars[3].position.z = -42;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            animateCars();
+
+            if (viewMode === "fixed") {
+                const t = Date.now() * 0.00025;
+                camera.position.x = fixedCameraBase.x + Math.sin(t) * 3;
+                camera.position.y = fixedCameraBase.y;
+                camera.position.z = fixedCameraBase.z + Math.cos(t) * 3;
+                camera.lookAt(cameraTarget);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        window.addEventListener("resize", () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        });
+
+        if (window.io) {
+            const socket = io();
+
+            socket.on("connect", () => {
+                $("connState").textContent = "已连接";
+                if (viewMode === "fixed") {
+                    $("hint").textContent = "已连接后端，正在每秒获取 IoTDA 设备影子";
+                }
+                addLog("Socket 已连接", "--");
+            });
+
+            socket.on("disconnect", () => {
+                $("connState").textContent = "已断开";
+                $("hint").textContent = "后端连接已断开";
+                addLog("Socket 已断开", "--");
+            });
+
+            socket.on("shadow_update", (data) => {
+                const phase = data.current_phase;
+                const remaining = data.phase_remaining;
+                const cycle = data.current_cycle_id;
+                const mode = data.run_mode;
+
+                applyPhase(phase);
+
+                $("cycleId").textContent = cycle ?? "--";
+                $("remaining").textContent = remaining ?? "--";
+                $("runMode").textContent = mode ?? "--";
+                $("rawRemaining").textContent = remaining ?? "--";
+                $("rawMode").textContent = mode ?? "--";
+
+                const percent = Math.max(0, Math.min(100, Number(remaining || 0) / 60 * 100));
+                $("countdownBar").style.width = percent + "%";
+
+                addLog(phase, remaining);
+            });
+        } else {
+            $("connState").textContent = "脚本失败";
+            $("hint").textContent = "Socket.IO 前端脚本加载失败，3D 场景仍可显示，但无法接收实时数据";
+        }
+    }
+</script>
+</body>
+</html>
