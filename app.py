@@ -1,6 +1,7 @@
 import os
 from threading import Thread
 
+from dotenv import load_dotenv
 from flask import Flask, render_template
 from flask_socketio import SocketIO, emit
 
@@ -9,14 +10,22 @@ from huaweicloudsdkcore.region.region import Region
 from huaweicloudsdkiotda.v5 import *
 from huaweicloudsdkcore.auth.credentials import BasicCredentials, DerivedCredentials
 
+load_dotenv()
 
-ak = os.environ.get("HUAWEICLOUD_SDK_AK")
-sk = os.environ.get("HUAWEICLOUD_SDK_SK")
+ak = os.environ.get("HUAWEICLOUD_SDK_AK", "")
+sk = os.environ.get("HUAWEICLOUD_SDK_SK", "")
 
-project_id = "your_project_id_here"
-region_id = "cn-south-1"
-endpoint = "your_iotda_endpoint_here"
-device_id = "your_device_id_here"
+project_id = os.environ.get("HUAWEICLOUD_PROJECT_ID", "")
+region_id = os.environ.get("HUAWEICLOUD_REGION_ID", "cn-south-1")
+endpoint = os.environ.get("HUAWEICLOUD_IOTDA_ENDPOINT", "")
+device_id = os.environ.get("HUAWEICLOUD_IOTDA_DEVICE_ID", "")
+
+if not all([ak, sk, project_id, endpoint, device_id]):
+    raise RuntimeError(
+        "缺少必要的环境变量，请检查 .env 文件中是否配置了以下变量：\n"
+        "HUAWEICLOUD_SDK_AK, HUAWEICLOUD_SDK_SK, HUAWEICLOUD_PROJECT_ID,\n"
+        "HUAWEICLOUD_IOTDA_ENDPOINT, HUAWEICLOUD_IOTDA_DEVICE_ID"
+    )
 
 region_obj = Region(region_id, endpoint)
 credentials = BasicCredentials(ak, sk, project_id)
@@ -92,11 +101,12 @@ if __name__ == "__main__":
     thread.daemon = True
     thread.start()
 
+    debug_mode = os.environ.get("FLASK_DEBUG", "false").lower() == "true"
     socketio.run(
         app,
         host="0.0.0.0",
         port=5000,
-        debug=True,
+        debug=debug_mode,
         use_reloader=False,
         allow_unsafe_werkzeug=True
     )
