@@ -6,3 +6,9 @@
 *.iml
 out
 gen
+
+# Local secrets and Python virtual environment
+.env
+.env.*
+!.env.example
+.venv/
